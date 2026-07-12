@@ -34,6 +34,7 @@ const [status, setStatus] = useState("Pending");
 const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
 const [search, setSearch] = useState("");
 const [filter, setFilter] = useState("All");
+const [sortOrder, setSortOrder] = useState("Newest");
 const createInvoice = () => {
   if (!client.trim() || !amount.trim()) {
     alert("Please fill in all fields.");
@@ -96,16 +97,52 @@ const editInvoice = (invoice: {
 
   setIsModalOpen(true);
 };
-const filteredInvoices = invoices.filter((invoice) => {
-  const matchesSearch =
-    invoice.client.toLowerCase().includes(search.toLowerCase()) ||
-    invoice.id.toLowerCase().includes(search.toLowerCase());
 
-  const matchesFilter =
-    filter === "All" || invoice.status === filter;
+const exportCSV = () => {
+  const headers = ["Invoice", "Client", "Amount", "Status"];
 
-  return matchesSearch && matchesFilter;
-});
+  const rows = invoices.map((invoice) => [
+    invoice.id,
+    invoice.client,
+    invoice.amount,
+    invoice.status,
+  ]);
+
+  const csvContent = [headers, ...rows]
+    .map((row) => row.join(","))
+    .join("\n");
+
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "invoices.csv";
+  link.click();
+
+  URL.revokeObjectURL(url);
+};
+const filteredInvoices = [...invoices]
+  .filter((invoice) => {
+    const matchesSearch =
+      invoice.client.toLowerCase().includes(search.toLowerCase()) ||
+      invoice.id.toLowerCase().includes(search.toLowerCase());
+
+    const matchesFilter =
+      filter === "All" || invoice.status === filter;
+
+    return matchesSearch && matchesFilter;
+  })
+  .sort((a, b) => {
+    if (sortOrder === "Newest") {
+      return b.id.localeCompare(a.id);
+    }
+
+    return a.id.localeCompare(b.id);
+  });
   const statusColor = (status: string) => {
     switch (status) {
       case "Paid":
@@ -169,6 +206,20 @@ const totalAmount = invoices.reduce((total, invoice) => {
     <option value="Paid">Paid</option>
     <option value="Escrow">Escrow</option>
   </select>
+  <select
+  value={sortOrder}
+  onChange={(e) => setSortOrder(e.target.value)}
+  className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-white outline-none focus:border-blue-500"
+>
+  <option value="Newest">Newest</option>
+  <option value="Oldest">Oldest</option>
+</select>
+<button
+  onClick={exportCSV}
+  className="rounded-xl border border-green-600 px-6 py-3 font-semibold text-green-400 hover:bg-green-600 hover:text-white transition"
+>
+  Export CSV
+</button>
 
   <button
     onClick={() => setIsModalOpen(true)}
@@ -201,12 +252,20 @@ const totalAmount = invoices.reduce((total, invoice) => {
   </div>
 
   <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-    <p className="text-slate-400">Escrow</p>
-    <h3 className="mt-2 text-4xl font-bold text-blue-400">
-      {escrowInvoices}
-      
-    </h3>
-  </div>
+  <p className="text-slate-400">Escrow</p>
+  <h3 className="mt-2 text-4xl font-bold text-blue-400">
+    {escrowInvoices}
+  </h3>
+</div>
+
+<div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+  <p className="text-slate-400">Total Value</p>
+
+  <h3 className="mt-2 text-4xl font-bold text-purple-400">
+    ${totalAmount.toLocaleString()}
+  </h3>
+</div>
+
 </div>
 
         <div className="overflow-hidden rounded-3xl border border-slate-800">
